@@ -2023,29 +2023,77 @@
         : "rounded-lg py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition";
     }
     function fillDemoAdmin() {
-      document.getElementById("adminPwdInput").value = "escod123";
-      document.getElementById("adminTokenInput").value = "ESCOD-2026";
+      document.getElementById("adminPwdInput").value = ;
+      document.getElementById("adminTokenInput").value = ;
     }
     function fillDemoStaff() {
       document.getElementById("staffIdInput").value = "Ahmad Zairi";
       document.getElementById("staffPwdInput").value = "TMP-1234";
     }
-    function handleAdminLogin(e) {
-      e.preventDefault();
-      const pwd = document.getElementById("adminPwdInput").value.trim();
-      const tok = document.getElementById("adminTokenInput").value.trim().toUpperCase();
-      const errEl = document.getElementById("adminLoginError");
-      if (pwd === "escod123" && tok === "ESCOD-2026") {
-        errEl.classList.add("hidden");
-        currentUser = { name: "Encik Zairi", initials: "EZ", role: "Pentadbir (Admin)", isAdmin: true, staffId: null };
-        enterApp();
-        addLog("Log masuk Admin");
-        showToast("Selamat datang, Encik Zairi.", "ok");
-      } else {
-        errEl.textContent = "Kata laluan atau Token Keselamatan tidak tepat.";
-        errEl.classList.remove("hidden");
-      }
+    async function handleAdminLogin(e) {
+  e.preventDefault();
+  const pwd = document.getElementById("adminPwdInput").value.trim();
+  const tok = document.getElementById("adminTokenInput").value.trim();
+  const errEl = document.getElementById("adminLoginError");
+  const submitBtn = e.target ? e.target.querySelector('button[type="submit"]') : null;
+  const endpoint = typeof APPS_SCRIPT_URL !== "undefined"
+    ? APPS_SCRIPT_URL
+    : (typeof GAS_WEB_APP_URL !== "undefined" ? GAS_WEB_APP_URL : "");
+
+  errEl.classList.add("hidden");
+  if (!endpoint) {
+    errEl.textContent = "URL Google Apps Script belum ditetapkan.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Menyemak...";
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "loginAdmin", password: pwd, token: tok })
+    });
+    const data = await res.json();
+
+    if (!data || !data.ok) {
+      errEl.textContent = (data && data.error) || "Kata laluan atau Token Keselamatan tidak tepat.";
+      errEl.classList.remove("hidden");
+      return;
     }
+
+    sessionStorage.setItem("ESCOD_ADMIN_TOKEN", tok);
+    currentUser = {
+      name: data.userName || "Encik Zairi",
+      initials: data.initials || "EZ",
+      role: "Pentadbir (Admin)",
+      isAdmin: true,
+      staffId: null
+    };
+
+    if (data.data) {
+      if (Array.isArray(data.data.invoices)) state.invoices = data.data.invoices;
+      if (Array.isArray(data.data.schedules)) state.schedules = data.data.schedules;
+      saveState();
+    }
+
+    enterApp();
+    addLog("Log masuk Admin (Apps Script)");
+    showToast("Selamat datang, " + currentUser.name + ".", "ok");
+  } catch (err) {
+    errEl.textContent = "Gagal menyambung ke Google Apps Script. Semak URL /exec & deploy.";
+    errEl.classList.remove("hidden");
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Masuk Admin";
+    }
+  }
+}
     function handleStaffLogin(e) {
       e.preventDefault();
       const id = document.getElementById("staffIdInput").value.trim().toLowerCase();
