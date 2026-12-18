@@ -1999,25 +1999,17 @@ async function handleAdminLogin(e) {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = "Masuk Admin";
-    }
-  }
-}
       saveState();
-    }
-
     enterApp();
     addLog("Log masuk Admin (Apps Script)");
     showToast("Selamat datang, " + currentUser.name + ".", "ok");
-  } catch (err) {
-    errEl.textContent = "Gagal menyambung ke Google Apps Script. Semak URL /exec & deploy.";
+} catch (err) {
+    errEl.textContent = err && err.message ? err.message : "Gagal menyambung ke Google Apps Script.";
     errEl.classList.remove("hidden");
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = "Masuk Admin";
-    }
-  }
-}
     function handleStaffLogin(e) {
       e.preventDefault();
       const id = document.getElementById("staffIdInput").value.trim().toLowerCase();
