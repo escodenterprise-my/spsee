@@ -1922,115 +1922,17 @@
         action
       });
       purgeOldLogs(false);
-      saveState();
-    }
+     function fillDemoAdmin() {
+  document.getElementById("adminPwdInput").value = "";
+  document.getElementById("adminTokenInput").value = "";
+}
 
-    function purgeOldLogs(notify) {
-      const cutoff = Date.now() - (30 * 24 * 60 * 60 * 1000);
-      const before = state.logs.length;
-      state.logs = state.logs.filter(l => {
-        const t = new Date(l.time).getTime();
-        return isNaN(t) ? true : t >= cutoff;
-      });
-      const removed = before - state.logs.length;
-      saveState();
-      renderLogs();
-      if (notify) showToast(removed > 0 ? `${removed} rekod lama (>30 hari) dipadam.` : "Tiada rekod melebihi 30 hari.", "ok");
-    }
+function fillDemoStaff() {
+  document.getElementById("staffIdInput").value = "Ahmad Zairi";
+  document.getElementById("staffPwdInput").value = "TMP-1234";
+}
 
-    function requestDeleteConfirmation(message, onConfirm) {
-      document.getElementById("confirmDeleteMessage").textContent = message || "Adakah anda pasti mahu memadam rekod ini?";
-      pendingDeleteCallback = onConfirm;
-      openModalEl("confirmDeleteModal");
-    }
-
-    document.getElementById("confirmDeleteYesBtn").addEventListener("click", function() {
-      const fn = pendingDeleteCallback;
-      pendingDeleteCallback = null;
-      closeModal("confirmDeleteModal");
-      if (typeof fn === "function") fn();
-    });
-
-    function tindakanButangTambah() {
-      if (currentUser && !currentUser.isAdmin) {
-        closeFabQuickMenu();
-        openScheduleModal(null);
-        return;
-      }
-      const menu = document.getElementById("fabQuickMenu");
-      if (!menu) {
-        navigateTo("invois");
-        resetInvoiceForm();
-        return;
-      }
-      const isHidden = menu.classList.contains("hidden");
-      menu.classList.toggle("hidden", !isHidden);
-      menu.classList.toggle("flex", isHidden);
-      if (isHidden && typeof lucide !== "undefined") lucide.createIcons();
-    }
-
-    function closeFabQuickMenu() {
-      const menu = document.getElementById("fabQuickMenu");
-      if (!menu) return;
-      menu.classList.add("hidden");
-      menu.classList.remove("flex");
-    }
-
-    function selectFabShortcut(type) {
-      closeFabQuickMenu();
-      if (type === "staf") {
-        navigateTo("staf-gaji");
-        openTechModal(null);
-      } else if (type === "invois") {
-        navigateTo("invois");
-        resetInvoiceForm();
-      } else if (type === "jadual") {
-        navigateTo("jadual");
-        openScheduleModal(null);
-      } else if (type === "pelanggan") {
-        navigateTo("papan-pemuka");
-        setTimeout(() => {
-          const inp = document.getElementById("customerHistorySearchInput");
-          if (inp) {
-            inp.scrollIntoView({ behavior: "smooth", block: "center" });
-            inp.focus();
-          }
-        }, 120);
-      } else if (type === "item") {
-        navigateTo("inventori");
-        openItemModal(null);
-      }
-    }
-
-    document.addEventListener("click", function(e) {
-      const menu = document.getElementById("fabQuickMenu");
-      const fabTrigger = e.target.closest("[data-fab-trigger]");
-      if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && !fabTrigger) {
-        closeFabQuickMenu();
-      }
-    });
-
-    // ================= LOG MASUK =================
-    function switchLoginMode(mode) {
-      const isAdmin = mode === "admin";
-      document.getElementById("adminLoginForm").classList.toggle("hidden", !isAdmin);
-      document.getElementById("staffLoginForm").classList.toggle("hidden", isAdmin);
-      document.getElementById("tabLoginAdmin").className = isAdmin
-        ? "rounded-lg py-2 text-xs font-bold bg-white text-[#0f172a] shadow-sm transition"
-        : "rounded-lg py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition";
-      document.getElementById("tabLoginStaff").className = !isAdmin
-        ? "rounded-lg py-2 text-xs font-bold bg-white text-[#0f172a] shadow-sm transition"
-        : "rounded-lg py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition";
-    }
-    function fillDemoAdmin() {
-      document.getElementById("adminPwdInput").value = ;
-      document.getElementById("adminTokenInput").value = ;
-    }
-    function fillDemoStaff() {
-      document.getElementById("staffIdInput").value = "Ahmad Zairi";
-      document.getElementById("staffPwdInput").value = "TMP-1234";
-    }
-    async function handleAdminLogin(e) {
+async function handleAdminLogin(e) {
   e.preventDefault();
   const pwd = document.getElementById("adminPwdInput").value.trim();
   const tok = document.getElementById("adminTokenInput").value.trim();
@@ -2058,7 +1960,13 @@
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "loginAdmin", password: pwd, token: tok })
     });
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      throw new Error("Respons Apps Script bukan JSON. Semak deploy & akses Anyone.");
+    }
 
     if (!data || !data.ok) {
       errEl.textContent = (data && data.error) || "Kata laluan atau Token Keselamatan tidak tepat.";
@@ -2078,6 +1986,22 @@
     if (data.data) {
       if (Array.isArray(data.data.invoices)) state.invoices = data.data.invoices;
       if (Array.isArray(data.data.schedules)) state.schedules = data.data.schedules;
+      saveState();
+    }
+
+    enterApp();
+    addLog("Log masuk Admin (Apps Script)");
+    showToast("Selamat datang, " + currentUser.name + ".", "ok");
+  } catch (err) {
+    errEl.textContent = err && err.message ? err.message : "Gagal menyambung ke Google Apps Script.";
+    errEl.classList.remove("hidden");
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Masuk Admin";
+    }
+  }
+}
       saveState();
     }
 
